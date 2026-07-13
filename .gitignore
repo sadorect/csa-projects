@@ -1,0 +1,18 @@
+# Case-study briefs and raw HR data are not part of the delivered implementation
+tasks/
+data/new_hires.csv
+
+# Environment / secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Generated at runtime
+reports/
+*.log
