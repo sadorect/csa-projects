@@ -1,0 +1,17 @@
+{
+  "tenant_domain": "<TENANT_DOMAIN>",
+  "department_group_ids": {
+    "Finance": "<FINANCE_GROUP_ID>",
+    "Human Resources": "<HR_GROUP_ID>",
+    "Information Technology": "<IT_GROUP_ID>",
+    "Operations": "<OPERATIONS_GROUP_ID>",
+    "Security": "<SECURITY_GROUP_ID>"
+  },
+  "department_admin_unit_ids": {
+    "Finance": "<FINANCE_AU_ID>",
+    "Human Resources": "<HR_AU_ID>",
+    "Information Technology": "<IT_AU_ID>",
+    "Operations": "<OPERATIONS_AU_ID>",
+    "Security": "<SECURITY_AU_ID>"
+  }
+}

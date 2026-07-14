@@ -1,10 +1,11 @@
 # Discovery & Current-State Findings (Day 1)
 
-## Tenant assumptions to confirm with the client
+## Tenant assumptions — confirmed against the live tenant (2026-07-13/14)
 
-- Single Microsoft Entra ID tenant, Microsoft 365 + Entra ID P1 licensing already assigned across the estate.
-- Read access to: Users, Groups, Conditional Access policies, Identity Protection, PIM, license SKUs.
-- An app registration will be created for the automation (least-privilege Graph permissions — see `docs/architecture.md`).
+- Single Microsoft Entra ID tenant confirmed ("Default Directory"). Real tenant domain is kept locally in the gitignored `tenant_ids.local.json`, not in this doc.
+- Read access validated live: `GET /organization`, `GET /users`, `GET /groups` all return `200`.
+- App registration created and admin-consented with the least-privilege permission set in `docs/architecture.md`; `ClientSecretCredential` auth verified end-to-end.
+- **Finding — no license SKUs present.** `GET /subscribedSkus` returns an empty result: the tenant currently holds **no license of any kind**, not just an absence of P1 specifically. This contradicts the brief's assumption (`company-overview.md`) that Entra ID P1 is already assigned across the estate. See finding **DISC-01** in `docs/findings-register.md`. License-dependent steps (`assign_license`, and live enforcement testing of Conditional Access / Identity Protection / PIM, which are actually **P2** features) are blocked until a SKU (trial or purchased) is added via the Microsoft 365 admin center — this cannot be done via the Graph API.
 
 ## HR onboarding CSV schema (as supplied — `data/new_hires.csv`)
 
@@ -26,13 +27,18 @@
 - 100 rows, 0 blank required fields, 0 duplicate `userPrincipalName` values.
 - Department distribution: Finance 20, Human Resources 13, Information Technology 20, Operations 25, Security 22 — matches the five in-scope departments.
 
-## Operational challenges (from `tasks/business-challenge.md`)
+## Ten operational challenges (from `tasks/business-challenge.md`, enumerated)
 
-1. Manual account creation (~2–3 hours/employee), inconsistent onboarding standards.
-2. Inconsistent MFA enforcement; legacy authentication permitted; no Conditional Access.
-3. Excessive standing administrator privilege; no PIM/JIT.
-4. No Identity Protection / risk-based detection or remediation.
-5. Manual, incomplete audit reporting; inconsistent license allocation with no reclamation process.
+1. Manual account creation taking roughly 2–3 hours per employee.
+2. Manual group and license assignment, prone to omission and error.
+3. Inconsistent onboarding standards with no enforced baseline across departments.
+4. Inconsistent MFA enforcement across the user population.
+5. Legacy authentication protocols permitted, bypassing modern controls.
+6. No Conditional Access policies governing how and from where access is granted.
+7. Excessive standing administrator privileges with no just-in-time model.
+8. No Identity Protection configuration for user-risk or sign-in-risk (undetected risky sign-ins).
+9. Difficult, manual audit reporting processes with limited governance controls.
+10. Inconsistent license allocation with no inventory, utilisation, or reclamation process.
 
 ## Risk baseline
 

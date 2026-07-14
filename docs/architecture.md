@@ -1,5 +1,22 @@
 # Solution & Architecture (Day 2)
 
+## Automation flow diagram
+
+```mermaid
+flowchart TD
+    A[HR CSV: data/new_hires.csv] --> B[csv_ingest.py<br/>validate + cleanse]
+    B -- rejected rows --> B1[Rejects report]
+    B -- clean records --> C[provisioning.py]
+    C --> D["POST /users<br/>(create_user)"]
+    D --> E["PATCH /users/id/manager/$ref<br/>(assign_manager)"]
+    D --> F["POST /groups/id/members/$ref<br/>(add_to_group)"]
+    D --> G["POST /users/id/assignLicense<br/>(assign_license)"]
+    D --> H[iam/rbac.py<br/>resolve_role by jobTitle]
+    H --> I["roleAssignments<br/>scoped to department AU"]
+    E & F & G & I --> J[reporting.py<br/>success/failure/exception log]
+    J --> K[Audit-ready CSV report]
+```
+
 ## Automation flow
 
 1. **Ingest** — `csv_ingest.py` reads `data/new_hires.csv` with Pandas, validates required
@@ -30,6 +47,25 @@
 | `RoleManagement.ReadWrite.Directory` | PIM eligible-role assignment |
 | `IdentityRiskyUser.ReadWrite.All` | Identity Protection risk policy remediation |
 | `LicenseAssignment.ReadWrite.All` (via `User.ReadWrite.All`) | P1 license assignment |
+| `Reports.Read.All` | License utilisation / inactive-user reporting (`getM365ActiveUsersUserDetail`, Day 9) |
+| `AdministrativeUnit.ReadWrite.All` | Administrative Unit creation/management — **not** covered by `Directory.ReadWrite.All`; discovered via live `403` during Day 6 testing |
+
+## RBAC design (Day 6 task 3)
+
+Least-privilege, job-function-driven — see `src/onboarding/iam/rbac.py::resolve_role`.
+The majority of the 100 hires get **no directory role at all** (standard member);
+a role is only assigned where the job function genuinely requires it, and every
+assignment is a PIM-eligible activation, never standing (Day 8).
+
+```mermaid
+flowchart LR
+    JT[jobTitle] --> R{resolve_role}
+    R -- "Head of *, CISO" --> UA["User Administrator<br/>(scoped to dept. Administrative Unit)"]
+    R -- "Cloud/DevOps/Platform/SRE/<br/>Database/Infra/IT Support Engineer" --> HA["Helpdesk Administrator<br/>(scoped to IT Administrative Unit)"]
+    R -- "SOC/Detection/Incident Response/<br/>Threat Intel/Vuln/GRC/Identity/<br/>Security Engineer/Sec Ops Lead" --> SR["Security Reader<br/>(tenant-scoped, no AU support)"]
+    R -- everything else --> NONE["No directory role<br/>(standard licensed member)"]
+    UA & HA & SR -.PIM eligible only.-> PIM[Zero standing assignments]
+```
 
 Credentials (tenant ID / client ID / client secret) are loaded from `.env` via
 `config.py` — never hardcoded, never committed.

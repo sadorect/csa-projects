@@ -1,13 +1,80 @@
 """RBAC role design by job function (Day 6, task 3).
 
-TODO once live tenant is available: map jobTitle -> least-privilege directory
-role (e.g. Helpdesk Administrator, Security Reader, User Administrator) and
-assign via /roleManagement/directory/roleAssignments, scoped to the
-department's Administrative Unit where applicable.
+Least-privilege model: the majority of hires get no directory role at all
+(standard member). A privileged role is only assigned where the job function
+genuinely requires directory-level access, and it is always scoped to the
+employee's department Administrative Unit rather than granted tenant-wide,
+except where the built-in role does not support AU scoping (noted below).
+
+Tiers (backed by the real job titles in data/new_hires.csv):
+  1. Department heads ("Head of ...", "CISO")
+     -> "User Administrator", scoped to the department Administrative Unit.
+        Delegated user lifecycle management within their own department only.
+  2. Hands-on IT infrastructure roles (Cloud/DevOps/Platform/SRE/Database/
+     Infrastructure/IT Support)
+     -> "Helpdesk Administrator", scoped to the IT Administrative Unit.
+        Covers password resets / basic account support, not directory-wide admin.
+  3. Security operations & identity roles (SOC/Detection/Incident Response/
+     Threat Intelligence/Vulnerability/GRC/Identity & Access/Security Engineer/
+     Security Operations Lead)
+     -> "Security Reader", tenant-scoped (built-in role does not support AU
+        scoping). Read-only visibility into security/identity posture.
+  4. Everything else (Finance, HR, Operations analysts/officers/coordinators,
+     general IT/Security roles not listed above)
+     -> no directory role. Standard licensed member only.
+
+This directly satisfies the "zero standing Global Administrators" objective:
+no job title in this mapping resolves to Global Administrator.
 """
 
 from __future__ import annotations
 
-JOB_TITLE_TO_ROLE: dict[str, str] = {
-    # populated during Day 6 based on the confirmed job-title list
-}
+from dataclasses import dataclass
+
+USER_ADMINISTRATOR = "User Administrator"
+HELPDESK_ADMINISTRATOR = "Helpdesk Administrator"
+SECURITY_READER = "Security Reader"
+
+_HEAD_KEYWORDS = ("head of", "ciso")
+
+_IT_INFRA_KEYWORDS = (
+    "cloud engineer",
+    "devops engineer",
+    "platform engineer",
+    "site reliability engineer",
+    "database administrator",
+    "infrastructure engineer",
+    "it support engineer",
+)
+
+_SECURITY_OPS_KEYWORDS = (
+    "soc analyst",
+    "detection engineer",
+    "incident response analyst",
+    "threat intelligence analyst",
+    "vulnerability analyst",
+    "grc analyst",
+    "identity & access analyst",
+    "security engineer",
+    "security operations lead",
+)
+
+
+@dataclass(frozen=True)
+class RoleAssignment:
+    role_name: str
+    scope: str  # "department_au" or "tenant"
+
+
+def resolve_role(job_title: str) -> RoleAssignment | None:
+    """Map a job title to its least-privilege directory role, or None if the
+    role should remain a standard member with no directory role."""
+    title = job_title.strip().lower()
+
+    if any(keyword in title for keyword in _HEAD_KEYWORDS):
+        return RoleAssignment(USER_ADMINISTRATOR, "department_au")
+    if title in _IT_INFRA_KEYWORDS:
+        return RoleAssignment(HELPDESK_ADMINISTRATOR, "department_au")
+    if title in _SECURITY_OPS_KEYWORDS:
+        return RoleAssignment(SECURITY_READER, "tenant")
+    return None
