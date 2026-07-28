@@ -15,5 +15,9 @@ Policies (day-7.md):
 
 from __future__ import annotations
 
+# The two `state` values a Conditional Access policy's POST body accepts.
+# Intended rollout: create every policy as REPORT_ONLY, validate impact
+# against a pilot group, then PATCH state to ENABLED — no Graph calls
+# implementing that flow exist yet.
 REPORT_ONLY = "enabledForReportingButNotEnforced"
 ENABLED = "enabled"

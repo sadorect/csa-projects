@@ -62,13 +62,28 @@ _SECURITY_OPS_KEYWORDS = (
 
 @dataclass(frozen=True)
 class RoleAssignment:
+    """A resolved role decision: which built-in directory role to grant, and
+    whether it should be scoped to the employee's department Administrative
+    Unit ("department_au") or granted tenant-wide ("tenant") — the latter
+    only used where the built-in role doesn't support AU scoping."""
+
     role_name: str
     scope: str  # "department_au" or "tenant"
 
 
 def resolve_role(job_title: str) -> RoleAssignment | None:
     """Map a job title to its least-privilege directory role, or None if the
-    role should remain a standard member with no directory role."""
+    role should remain a standard member with no directory role.
+
+    Pure lookup logic only — this does not call Graph. It's checked (via
+    run_provisioning.py) against every hire's job title, but no role is
+    actually assigned yet: there's no Graph call wired up for directory-role
+    assignment, so a match here just gets reported as "would need X role"
+    in the provisioning audit report.
+
+    Checked in tier order (most to least privileged); the first matching
+    tier wins, so a title can't accidentally match more than one.
+    """
     title = job_title.strip().lower()
 
     if any(keyword in title for keyword in _HEAD_KEYWORDS):

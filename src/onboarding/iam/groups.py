@@ -10,6 +10,11 @@ from __future__ import annotations
 from ..config import get_tenant_ids
 from ..graph_client import GraphClient
 
+# Maps each in-scope department (csv_ingest.IN_SCOPE_DEPARTMENTS) to the
+# display name of its security group. bootstrap_directory.py iterates this
+# dict to create/find one group per department; run_provisioning.py looks
+# groups up by department via tenant_ids.local.json (populated by bootstrap),
+# not through this dict directly.
 DEPARTMENT_GROUPS = {
     "Finance": "Finance Users",
     "Human Resources": "HR Users",
@@ -19,7 +24,20 @@ DEPARTMENT_GROUPS = {
 }
 
 
+def admin_unit_display_name(department: str) -> str:
+    """The Administrative Unit's display name for a department — the group's
+    short name (e.g. "Finance Users" -> "Finance"). This deliberately matches
+    the plainly-named AUs already present in the tenant (created via the
+    portal as "Finance", "HR", "IT", …), so bootstrap's _find_existing lookup
+    resolves them instead of creating "<Dept> Administrative Unit" duplicates.
+    """
+    return DEPARTMENT_GROUPS[department].rsplit(" Users", 1)[0]
+
+
 def get_group_id(department: str) -> str:
+    """Look up a department's group object ID from tenant_ids.local.json
+    (populated by bootstrap_directory.bootstrap()). Raises KeyError with an
+    actionable message if bootstrap hasn't been run for this department yet."""
     ids = get_tenant_ids().department_group_ids
     if department not in ids:
         raise KeyError(
@@ -29,6 +47,7 @@ def get_group_id(department: str) -> str:
 
 
 def get_admin_unit_id(department: str) -> str:
+    """Same as get_group_id() but for the department's Administrative Unit."""
     ids = get_tenant_ids().department_admin_unit_ids
     if department not in ids:
         raise KeyError(
@@ -38,6 +57,9 @@ def get_admin_unit_id(department: str) -> str:
 
 
 def create_department_group(client: GraphClient, department: str) -> dict:
+    """POST /groups — creates a static security group for the department.
+    Membership is managed explicitly (provisioning.add_to_group), unlike
+    create_dynamic_group's rule-based membership below."""
     display_name = DEPARTMENT_GROUPS[department]
     payload = {
         "displayName": display_name,
@@ -51,6 +73,11 @@ def create_department_group(client: GraphClient, department: str) -> dict:
 
 
 def create_dynamic_group(client: GraphClient, department: str) -> dict:
+    """POST /groups — creates a dynamic-membership security group whose
+    members are computed automatically by Graph from each user's
+    `department` attribute (membershipRule), rather than added explicitly.
+    Not currently used by run_provisioning.py, which uses the static group
+    from create_department_group() instead."""
     display_name = f"{DEPARTMENT_GROUPS[department]} Dynamic"
     payload = {
         "displayName": display_name,

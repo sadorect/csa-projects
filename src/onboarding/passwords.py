@@ -20,7 +20,16 @@ _ALL = _UPPER + _LOWER + _DIGITS + _SYMBOLS
 
 
 def generate_temp_password(length: int = MIN_LENGTH) -> str:
-    """Generate a temporary password meeting the minimum-complexity policy."""
+    """Generate a cryptographically random temporary password guaranteed to
+    contain all four character classes.
+
+    One character is drawn from each class first (`required`) so the
+    complexity guarantee never depends on luck, then the rest of the length
+    is filled from the combined alphabet (`remainder`). The two lists are
+    concatenated and Fisher-Yates shuffled (using `secrets.randbelow` rather
+    than `random.shuffle`, since this is a real credential) so the four
+    guaranteed characters aren't predictably in the first four positions.
+    """
     if length < MIN_LENGTH:
         raise ValueError(f"Password length must be at least {MIN_LENGTH}")
 
@@ -41,6 +50,9 @@ def generate_temp_password(length: int = MIN_LENGTH) -> str:
 
 
 def meets_policy(password: str) -> bool:
+    """True if `password` satisfies the same length + character-class rules
+    generate_temp_password() enforces by construction. Useful for validating
+    a password that came from elsewhere (e.g. a test fixture or user input)."""
     return (
         len(password) >= MIN_LENGTH
         and any(c in _UPPER for c in password)
